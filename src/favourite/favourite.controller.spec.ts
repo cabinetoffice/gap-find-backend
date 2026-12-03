@@ -8,6 +8,7 @@ describe('FavouriteController', () => {
 
     const mockCreate = jest.fn();
     const mockFindAllByUser = jest.fn();
+    const mockRemove = jest.fn();
 
     const dto: CreateFavouriteDto = {
         sub: 'user-sub',
@@ -26,6 +27,7 @@ describe('FavouriteController', () => {
                     useValue: {
                         create: mockCreate,
                         findAllByUser: mockFindAllByUser,
+                        remove: mockRemove,
                     },
                 },
             ],
@@ -60,5 +62,14 @@ describe('FavouriteController', () => {
 
         expect(mockFindAllByUser).toHaveBeenCalledWith('user-sub');
         expect(result).toBe(favourites);
+    });
+
+    it('should remove a favourite for a user', async () => {
+        mockRemove.mockResolvedValue(undefined);
+
+        const result = await controller.remove('user-sub', 'grant-123');
+
+        expect(mockRemove).toHaveBeenCalledWith('user-sub', 'grant-123');
+        expect(result).toBeUndefined();
     });
 });

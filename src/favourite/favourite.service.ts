@@ -24,9 +24,7 @@ export class FavouriteService {
             );
         }
 
-        const user =
-            (await this.findUser(sub, emailAddress)) ??
-            (await this.userService.create(emailAddress, sub));
+        const user = await this.findOrCreateUser(sub, emailAddress);
 
         const existing = await this.findOne(user.id, contentfulGrantId);
         if (existing) return existing;
@@ -54,6 +52,50 @@ export class FavouriteService {
             where: { userId: user.id },
             order: { createdAt: 'DESC' },
         });
+    }
+
+    /**
+     * Removes a grant from a user's favourites. Removing one that is not
+     * there (or for a user who does not exist) does nothing, so a repeated
+     * request is safe.
+     */
+    async remove(
+        subOrEmailAddress: string,
+        contentfulGrantId: string,
+    ): Promise<void> {
+        if (!subOrEmailAddress || !contentfulGrantId) {
+            throw new BadRequestException(
+                'sub and contentfulGrantId are required',
+            );
+        }
+
+        const user = await this.findUser(subOrEmailAddress, subOrEmailAddress);
+        if (!user) return;
+
+        await this.favouriteRepository.delete({
+            userId: user.id,
+            contentfulGrantId,
+        });
+    }
+
+    private async findOrCreateUser(
+        sub: string,
+        emailAddress: string,
+    ): Promise<User> {
+        const existing = await this.findUser(sub, emailAddress);
+        if (existing) return existing;
+
+        try {
+            return await this.userService.create(emailAddress, sub);
+        } catch (error) {
+            // Another request (such as a double click on a user's first
+            // save) created the same user at the same time
+            if (error?.code === UNIQUE_VIOLATION) {
+                const user = await this.findUser(sub, emailAddress);
+                if (user) return user;
+            }
+            throw error;
+        }
     }
 
     private async findUser(
